@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ATTENDX — Students</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    .header-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .search-wrap {
+      position: relative;
+      margin-bottom: 1.5rem;
+    }
+
+    .search-wrap input {
+      padding-left: 2.5rem;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 0.9rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      pointer-events: none;
+    }
+
+    /* Grid */
+    .students-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+
+    .s-card {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      text-decoration: none;
+      color: inherit;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+    }
+
+    .s-card::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+
+    .s-card:hover {
+      border-color: var(--border-hot);
+      box-shadow: var(--glow-cyan);
+      transform: translateY(-3px);
+      color: inherit;
+    }
+
+    .s-card:hover::after {
+      opacity: 1;
+    }
+
+    .s-card-top {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .s-avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--bg3), #1a2040);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--cyan);
+      font-weight: 700;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+    }
+
+    .s-name {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .s-id {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .s-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .s-stats {
+      display: flex;
+      gap: 0;
+      background: var(--bg1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .s-stat {
+      flex: 1;
+      padding: 0.6rem 0.5rem;
+      text-align: center;
+      border-right: 1px solid var(--border);
+    }
+
+    .s-stat:last-child {
+      border-right: none;
+    }
+
+    .s-stat-val {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .s-stat-val.high {
+      color: var(--green);
+    }
+
+    .s-stat-val.mid {
+      color: var(--amber);
+    }
+
+    .s-stat-val.low {
+      color: var(--red);
+    }
+
+    .s-stat-lbl {
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    /* Edit / Delete action overlay on card */
+    .s-card-actions {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.75rem;
+      display: flex;
+      gap: 0.35rem;
+      opacity: 0;
+      transition: opacity 0.2s;
+      z-index: 5;
+    }
+
+    .s-card:hover .s-card-actions {
+      opacity: 1;
+    }
+
+    .s-action-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.18s;
+      color: var(--text-muted);
+      text-decoration: none;
+    }
+
+    .s-action-btn:hover {
+      border-color: var(--border-hot);
+      color: var(--cyan);
+      background: var(--cyan-dim);
+    }
+
+    .s-action-btn.del:hover {
+      border-color: rgba(255, 61, 90, 0.5);
+      color: var(--red);
+      background: rgba(255, 61, 90, 0.1);
+    }
+
+    /* Modal overlay */
+    .nx-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 8, 13, 0.85);
+      backdrop-filter: blur(6px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      animation: fadeIn 0.2s ease both;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0
+      }
+
+      to {
+        opacity: 1
+      }
+    }
+
+    .nx-modal {
+      background: var(--bg2);
+      border: 1px solid var(--border-hot);
+      border-radius: var(--radius-lg);
+      padding: 2rem;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 0 60px rgba(0, 212, 255, 0.15);
+      animation: slideUp 0.25s ease both;
+      position: relative;
+    }
+
+    @keyframes slideUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    .nx-modal-title {
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .nx-modal-title span {
+      color: var(--cyan);
+    }
+
+    .modal-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .modal-form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .modal-form-group.full {
+      grid-column: 1 / -1;
+    }
+
+    .modal-label {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 0.75rem;
+      justify-content: flex-end;
+    }
+
+    .modal-close-btn {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      transition: all 0.18s;
+    }
+
+    .modal-close-btn:hover {
+      color: var(--red);
+      border-color: rgba(255, 61, 90, 0.4);
+    }
+
+    /* Confirm delete modal */
+    .confirm-icon {
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      background: rgba(255, 61, 90, 0.12);
+      border: 1px solid rgba(255, 61, 90, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .confirm-title {
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 0.4rem;
+    }
+
+    .confirm-sub {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 1.5rem;
+      line-height: 1.6;
+    }
+
+    .confirm-sub strong {
+      color: var(--red);
+    }
+
+    text-align: center;
+    padding: 5rem 2rem;
+    color: var(--text-muted);
+    }
+
+    .empty-state .e-icon {
+      font-size: 3rem;
+      margin-bottom: 1rem;
+      opacity: 0.4;
+    }
+
+    .empty-state h4 {
+      color: var(--text-dim);
+      font-size: 1.1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .empty-state a {
+      color: var(--cyan);
+    }
+
+    @media(max-width:600px) {
+      .students-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <nav class="nx-nav">
+    <a class="nx-brand" href="/"><span class="nx-brand-icon">◈</span><span>ATTENDX</span></a>
+    <div class="nx-nav-links">
+      <a href="/" class="nx-link">Dashboard</a>
+      <a href="/add_student" class="nx-link">Add Student</a>
+      <a href="/mark_attendance" class="nx-link">Mark Attendance</a>
+      <a href="/students_page" class="nx-link active">Students</a>
+      <a href="/attendance_record" class="nx-link">Records</a>
+    </div>
+  </nav>
+
+  <main class="nx-page">
+    <a href="/" class="nx-back">← Back to Dashboard</a>
+
+    <div class="header-row nx-fade-in">
+      <div>
+        <h1 class="nx-title">Student <span class="accent">Registry</span></h1>
+        <p class="nx-subtitle">{{ students|length }} enrolled identities</p>
+      </div>
+      <a href="/add_student" class="nx-btn nx-btn-primary">＋ Enroll Student</a>
+    </div>
+
+    <div class="search-wrap nx-fade-in nx-s1">
+      <span class="search-icon">⌕</span>
+      <input type="text" class="nx-input" id="searchBox" placeholder="Search name, roll, class, section…"
+        oninput="filterCards()">
+    </div>
+
+    {% if students %}
+    <div class="students-grid" id="studentsGrid">
+      {% for s in students %}
+      {% set rate = ((s.total_attendance / 30) * 100)|int %}
+      {% set rate_capped = [rate, 100]|min %}
+      <a class="s-card nx-fade-in" style="animation-delay:{{ loop.index0 * 0.04 }}s" href="/student_profile/{{ s.id }}"
+        data-search="{{ s.name|lower }} {{ (s.roll or '')|lower }} {{ (s.class or '')|lower }} {{ (s.section or '')|lower }}">
+
+        <!-- Edit / Delete overlay (stop propagation in JS) -->
+        <div class="s-card-actions" id="actions-{{ s.id }}">
+          <button class="s-action-btn" title="Edit student"
+            onclick="event.preventDefault();event.stopPropagation();openEditModal({{ s.id }},'{{ s.name|replace("'","\\'") }}','{{ (s.roll or '')|replace("'","\\'") }}','{{ (s.class or '')|replace("'","\\'") }}','{{ (s.section or '')|replace("'","\\'") }}','{{ (s.reg_no or '')|replace("'","\\'") }}')">✎</button>
+          <button class="s-action-btn del" title="Delete student"
+            onclick="event.preventDefault();event.stopPropagation();openDeleteModal({{ s.id }},'{{ s.name|replace("'","\\'") }}')">✕</button>
+        </div>
+
+        <div class="s-card-top">
+          <div class="s-avatar">{{ s.name[0]|upper }}</div>
+          <div>
+            <div class="s-name">{{ s.name }}</div>
+            <div class="s-id">ID #{{ s.id }}{% if s.reg_no %} · {{ s.reg_no }}{% endif %}</div>
+          </div>
+        </div>
+
+        <div class="s-tags">
+          {% if s.class %}<span class="nx-badge nx-badge-cyan">Class {{ s.class }}</span>{% endif %}
+          {% if s.section %}<span class="nx-badge nx-badge-green">Sec {{ s.section }}</span>{% endif %}
+          {% if s.roll %}<span class="nx-badge nx-badge-amber">Roll {{ s.roll }}</span>{% endif %}
+        </div>
+
+        <div class="s-stats">
+          <div class="s-stat">
+            <div class="s-stat-val">{{ s.total_attendance }}</div>
+            <div class="s-stat-lbl">Present</div>
+          </div>
+          <div class="s-stat">
+            <div
+              class="s-stat-val {% if rate_capped >= 75 %}high{% elif rate_capped >= 50 %}mid{% else %}low{% endif %}">
+              {{ rate_capped }}%
+            </div>
+            <div class="s-stat-lbl">30-Day</div>
+          </div>
+          <div class="s-stat">
+            <div class="s-stat-val" style="font-size:0.72rem;color:var(--text-dim);">
+              {{ s.last_seen or '—' }}
+            </div>
+            <div class="s-stat-lbl">Last Seen</div>
+          </div>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="e-icon">◈</div>
+      <h4>No students enrolled</h4>
+      <p>Start by <a href="/add_student">enrolling a student</a>.</p>
+    </div>
+    {% endif %}
+  </main>
+
+  <script>
+    function filterCards() {
+      const q = document.getElementById('searchBox').value.toLowerCase();
+      document.querySelectorAll('.s-card').forEach(c => {
+        c.style.display = (c.dataset.search || '').includes(q) ? '' : 'none';
+      });
+    }
+
+    // ── Edit Modal ──────────────────────────────────────────────────────────
+    function openEditModal(id, name, roll, cls, section, reg_no) {
+      const overlay = document.createElement('div');
+      overlay.className = 'nx-modal-overlay';
+      overlay.id = 'editOverlay';
+      overlay.innerHTML = `
+        <div class="nx-modal">
+          <button class="modal-close-btn" onclick="document.getElementById('editOverlay').remove()">✕</button>
+          <div class="nx-modal-title">✎ <span>Edit</span> Student</div>
+          <div class="modal-form-grid">
+            <div class="modal-form-group full">
+              <label class="modal-label">Full Name *</label>
+              <input class="nx-input" id="edit-name" value="${escHtml(name)}" placeholder="Full name" required>
+            </div>
+            <div class="modal-form-group">
+              <label class="modal-label">Roll No.</label>
+              <input class="nx-input" id="edit-roll" value="${escHtml(roll)}" placeholder="e.g. 042">
+            </div>
+            <div class="modal-form-group">
+              <label class="modal-label">Registration No.</label>
+              <input class="nx-input" id="edit-reg_no" value="${escHtml(reg_no)}" placeholder="e.g. 2024-CS-001">
+            </div>
+            <div class="modal-form-group">
+              <label class="modal-label">Class</label>
+              <input class="nx-input" id="edit-class" value="${escHtml(cls)}" placeholder="e.g. 10">
+            </div>
+            <div class="modal-form-group">
+              <label class="modal-label">Section</label>
+              <input class="nx-input" id="edit-section" value="${escHtml(section)}" placeholder="e.g. A">
+            </div>
+          </div>
+          <div id="editError" style="display:none;font-family:var(--font-mono);font-size:0.75rem;color:var(--red);margin-bottom:1rem;"></div>
+          <div class="modal-actions">
+            <button class="nx-btn nx-btn-ghost" onclick="document.getElementById('editOverlay').remove()">Cancel</button>
+            <button class="nx-btn nx-btn-primary" onclick="submitEdit(${id})">Save Changes</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      // close on backdrop click
+      overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+      document.getElementById('edit-name').focus();
+    }
+
+    async function submitEdit(id) {
+      const name = document.getElementById('edit-name').value.trim();
+      const roll = document.getElementById('edit-roll').value.trim();
+      const cls = document.getElementById('edit-class').value.trim();
+      const sec = document.getElementById('edit-section').value.trim();
+      const reg = document.getElementById('edit-reg_no').value.trim();
+
+      if (!name) {
+        const err = document.getElementById('editError');
+        err.textContent = 'Name is required.';
+        err.style.display = 'block';
+        return;
+      }
+
+      const res = await fetch(`/students/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, roll, class: cls, section: sec, reg_no: reg })
+      });
+
+      if (res.ok) {
+        document.getElementById('editOverlay').remove();
+        showToast('Student updated successfully', 'cyan');
+        setTimeout(() => location.reload(), 900);
+      } else {
+        const err = document.getElementById('editError');
+        err.textContent = 'Failed to update. Please try again.';
+        err.style.display = 'block';
+      }
+    }
+
+    // ── Delete Modal ────────────────────────────────────────────────────────
+    function openDeleteModal(id, name) {
+      const overlay = document.createElement('div');
+      overlay.className = 'nx-modal-overlay';
+      overlay.id = 'deleteOverlay';
+      overlay.innerHTML = `
+        <div class="nx-modal" style="max-width:420px;">
+          <button class="modal-close-btn" onclick="document.getElementById('deleteOverlay').remove()">✕</button>
+          <div class="confirm-icon">⚠</div>
+          <div class="confirm-title">Delete Student?</div>
+          <div class="confirm-sub">
+            You are about to permanently delete <strong>${escHtml(name)}</strong> (ID #${id}).<br>
+            All attendance records and face data will be <strong>erased</strong>. This cannot be undone.
+          </div>
+          <div class="modal-actions">
+            <button class="nx-btn nx-btn-ghost" onclick="document.getElementById('deleteOverlay').remove()">Cancel</button>
+            <button class="nx-btn nx-btn-danger" onclick="submitDelete(${id})">Delete Permanently</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    }
+
+    async function submitDelete(id) {
+      const res = await fetch(`/students/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        document.getElementById('deleteOverlay').remove();
+        showToast('Student deleted.', 'red');
+        // Remove card from DOM immediately
+        const card = document.querySelector(`[href="/student_profile/${id}"]`);
+        if (card) {
+          card.style.transition = 'opacity 0.3s, transform 0.3s';
+          card.style.opacity = '0';
+          card.style.transform = 'scale(0.95)';
+          setTimeout(() => { card.remove(); updateCount(); }, 300);
+        }
+      } else {
+        alert('Failed to delete. Please try again.');
+      }
+    }
+
+    function updateCount() {
+      const remaining = document.querySelectorAll('.s-card').length;
+      document.querySelector('.nx-subtitle').textContent = `${remaining} enrolled identities`;
+    }
+
+    // ── Toast ───────────────────────────────────────────────────────────────
+    function showToast(msg, color = 'cyan') {
+      const colorMap = { cyan: 'var(--cyan)', green: 'var(--green)', red: 'var(--red)', amber: 'var(--amber)' };
+      const t = document.createElement('div');
+      t.style.cssText = `
+        position:fixed;bottom:2rem;right:2rem;z-index:9999;
+        padding:0.75rem 1.25rem;
+        background:var(--bg2);border:1px solid var(--border-hot);
+        border-radius:10px;font-family:var(--font-mono);font-size:0.78rem;
+        color:${colorMap[color] || colorMap.cyan};
+        box-shadow:0 0 24px rgba(0,212,255,0.15);
+        animation:fadeUp 0.3s ease both;
+      `;
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 3000);
+    }
+
+    // ── HTML escape helper ──────────────────────────────────────────────────
+    function escHtml(s) {
+      return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+
+</html>
